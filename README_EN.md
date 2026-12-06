@@ -9,7 +9,7 @@
 
 [Русская версия](README.md)
 
-![EptalLauncher screenshot](screenshot.png)
+![EptalLauncher screenshot](screenshot_en.png)
 
 ---
 
