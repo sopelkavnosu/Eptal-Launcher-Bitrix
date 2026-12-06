@@ -59,12 +59,43 @@
 - `app.ico` — icon
 - `LICENSE` — MIT
 
-## Quick start
-1. Place the launcher folder next to the site/backup folder (or set paths manually).
-2. Run `EptalLauncher.exe`.
-3. Open Settings and check paths.
-4. Click Check, then Start site.
-5. When the indicator turns green, click Open in browser.
+## How to use
+
+### 1. Preparation
+- Place `EptalLauncher` next to the site folder and DB dump (or keep them anywhere you prefer).
+- Make sure `runtime\` contains `php\php.exe`, `mysqlin\mysqld.exe`, `mysqlin\mysql.exe`, `mysqlin\mysqladmin.exe`.
+
+### 2. First launch
+1. Run `EptalLauncher.exe`.
+2. Open **Settings**.
+3. Set paths:
+   - **SiteDir** — website folder (where `index.php` and `bitrix` are located).
+   - **DbDump** — dump file (`.sql` or `.sql.gz`).
+   - Set PHP/MySQL paths and DB settings if needed.
+4. Click **Save**.
+
+### 3. Check
+- Click **Check** — the launcher will show what is found and what is missing.
+
+### 4. Start the site
+1. Click **Start site**.
+2. The launcher will start MySQL, import DB on first run, patch Bitrix config, and start PHP.
+3. Wait for the green status indicator.
+4. Click **Open in browser**.
+
+### 5. Admin panel
+- Click **Open admin panel** (`/bitrix/admin/`).
+- If the password is unknown, use **Reset password** (works for the local copy when MySQL is running).
+
+### 6. Stop
+- Click **Stop** to terminate PHP/MySQL processes.
+
+### 7. Troubleshooting
+- **Blank page** — enable `short_open_tag=On` in `runtime\php\php.ini` and restart.
+- **Port 8080 is busy** — change `LocalPort` in settings.
+- **DB connection error** — make sure MySQL is running and DB settings are correct.
+- **Need to re-import DB** — delete `.db_imported` in the launcher folder and run import again.
+- **Broken DB after interrupted import** — stop site, rename/delete `runtime\mysql-data`, then start again.
 
 ## Safety
 - Does not install Windows services and does not write to registry.
