@@ -67,7 +67,7 @@
 
 #### PHP (portable ZIP)
 - Download page: https://windows.php.net/download/
-- Choose: **PHP 8.2.x, VS16 x64 Non Thread Safe, Zip** (example). Different sites/backups may require different PHP 8.x versions (8.1/8.2/8.3) — choose the version required by your Bitrix.
+- Choose: **PHP 8.2.x, VS16 x64 Non Thread Safe, Zip** (example). Different sites/backups may require a specific PHP 8.x version (8.1/8.2/8.3) — choose the version required by your Bitrix; in some cases the latest version is needed.
 - Unpack to: `runtime\php\`
 - Check: `runtime\php\php.exe` must exist
 
