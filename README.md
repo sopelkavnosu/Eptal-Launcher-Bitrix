@@ -64,7 +64,21 @@
 
 ### 1. Подготовка
 - Распакуйте/положите `EptalLauncher` рядом с папкой сайта и дампом БД (или держите их в любом удобном месте).
-- Убедитесь, что в папке `runtime\` есть `php\php.exe`, `mysqlin\mysqld.exe`, `mysqlin\mysql.exe`, `mysqlin\mysqladmin.exe`.
+- Скачайте portable-runtime (без установки) и распакуйте в папку лаунчера:
+
+#### PHP (portable ZIP)
+- Страница: https://windows.php.net/download/
+- Выберите: **PHP 8.2.x, VS16 x64 Non Thread Safe, Zip** (пример). Для разных сайтов/бэкапов могут быть нужны другие версии PHP 8.x (8.1/8.2/8.3) — подбирайте под требования вашего Bitrix.
+- Распакуйте в: `runtime\php\`
+- Проверка: должен появиться файл `runtime\php\php.exe`
+
+#### MariaDB (portable ZIP)
+- Страница: https://mariadb.org/download/
+- Выберите: **MariaDB 10.11 LTS, Windows x64, ZIP** (версию подбирайте под ваш бэкап/сайт).
+- Распакуйте в: `runtime\mysql\`
+- Проверка: должны появиться `runtime\mysql\bin\mysqld.exe`, `mysql.exe`, `mysqladmin.exe`
+
+> Важно: для разных сайтов/бэкапов могут требоваться другие версии PHP/MySQL(MariaDB). Если сайт не запускается — проверьте совместимость версий.
 
 ### 2. Первый запуск
 1. Запустите `EptalLauncher.exe`.
