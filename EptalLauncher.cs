@@ -20,6 +20,8 @@ namespace EptalLauncher
         Label logLabel;
         Label runHintLabel;
         Label langHintLabel;
+        Label siteDetectLabel;
+        Panel siteDetectDot;
         Panel runDot;
         string baseDir;
         string ps1Path;
@@ -49,8 +51,8 @@ namespace EptalLauncher
 
             Text = "Eptal Local Launcher";
             Width = 1180;
-            Height = 900;
-            MinimumSize = new Size(980, 760);
+            Height = 1060;
+            MinimumSize = new Size(980, 900);
             StartPosition = FormStartPosition.CenterScreen;
             Font = new Font("Segoe UI", 9.5F);
             BackColor = bg;
@@ -72,6 +74,11 @@ namespace EptalLauncher
             runHintLabel = new Label(); runHintLabel.Name = "runHint"; runHintLabel.Text = T("run_hint"); runHintLabel.AutoSize = true; runHintLabel.ForeColor = Color.FromArgb(130, 130, 130);
             runHintLabel.Location = new Point(600, 48); header.Controls.Add(runHintLabel);
 
+            // Индикатор автоопределения папки сайта
+            siteDetectDot = new Panel(); siteDetectDot.Size = new Size(12, 12); siteDetectDot.Location = new Point(820, 18); siteDetectDot.BackColor = red; header.Controls.Add(siteDetectDot);
+            siteDetectLabel = new Label(); siteDetectLabel.AutoSize = true; siteDetectLabel.ForeColor = Color.FromArgb(255,150,140); siteDetectLabel.Location = new Point(838, 15);
+            siteDetectLabel.Text = (lang=="EN" ? "Site: not detected" : "Сайт: не найден"); header.Controls.Add(siteDetectLabel);
+
             // Переключатель языка
             langBtn = new RoundedButton(); langBtn.Text = (lang == "RU" ? "EN" : "RU"); langBtn.Width = 54; langBtn.Height = 34; langBtn.Location = new Point(1060, 14);
             langBtn.Font = new Font("Segoe UI", 9F, FontStyle.Bold); langBtn.Cursor = Cursors.Hand;
@@ -88,12 +95,14 @@ namespace EptalLauncher
                 runDot.Location = new Point(right - 560, 18);
                 runStateLabel.Location = new Point(right - 538, 15);
                 runHintLabel.Location = new Point(right - 560, 48);
+                siteDetectDot.Location = new Point(right - 330, 18);
+                siteDetectLabel.Location = new Point(right - 312, 15);
             };
 
             var sidebar = new Panel(); sidebar.Dock = DockStyle.Left; sidebar.Width = 320; sidebar.BackColor = panelBg; sidebar.Padding = new Padding(10, 10, 10, 10);
             sideTitle = new Label(); sideTitle.Text = T("actions"); sideTitle.Font = new Font("Segoe UI", 8.5F, FontStyle.Bold); sideTitle.ForeColor = textDim; sideTitle.AutoSize = true; sideTitle.Location = new Point(14, 10); sidebar.Controls.Add(sideTitle);
 
-            var btnPanel = new FlowLayoutPanel(); btnPanel.Location = new Point(8, 36); btnPanel.Size = new Size(300, 620); btnPanel.FlowDirection = FlowDirection.TopDown;
+            var btnPanel = new FlowLayoutPanel(); btnPanel.Location = new Point(8, 36); btnPanel.Size = new Size(300, 940); btnPanel.FlowDirection = FlowDirection.TopDown;
             btnPanel.WrapContents = false; btnPanel.AutoScroll = true; btnPanel.BackColor = panelBg; btnPanel.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Bottom;
 
             AddRow(btnPanel, "status", "btn_status", true, delegate { RunAction("status"); });
@@ -101,7 +110,9 @@ namespace EptalLauncher
             AddRow(btnPanel, "stop", "btn_stop", false, delegate { RunAction("stop"); });
             AddRow(btnPanel, "open", "btn_open", false, delegate { RunAction("open"); });
             btnPanel.Controls.Add(MakeSpacer());
+            AddRow(btnPanel, "diagnose", "btn_diagnose", false, delegate { RunAction("check"); });
             AddRow(btnPanel, "import", "btn_import", false, delegate { RunAction("import-db"); });
+            AddRow(btnPanel, "reset_import", "btn_reset_import", false, delegate { ConfirmAndRun(T("btn_reset_import"), T("help_reset_import"), "reset-import"); });
             AddRow(btnPanel, "patch", "btn_patch", false, delegate { RunAction("patch-config"); });
             btnPanel.Controls.Add(MakeSpacer());
             AddRow(btnPanel, "reset_pw", "btn_reset_pw", false, delegate { OpenResetPassword(); });
@@ -109,8 +120,12 @@ namespace EptalLauncher
             btnPanel.Controls.Add(MakeSpacer());
             AddRow(btnPanel, "settings", "btn_settings", false, delegate { OpenSettings(); });
             AddRow(btnPanel, "guide", "btn_guide", false, delegate { OpenGuide(); });
+            btnPanel.Controls.Add(MakeSpacer());
+            AddRow(btnPanel, "open_config", "btn_open_config", false, delegate { OpenConfigFile(); });
+            AddRow(btnPanel, "open_phpini", "btn_open_phpini", false, delegate { OpenPhpIni(); });
             AddRow(btnPanel, "folder", "btn_folder", false, delegate { OpenPath(baseDir); });
             AddRow(btnPanel, "logs", "btn_logs", false, delegate { OpenPath(Path.Combine(baseDir, "logs")); });
+            AddRow(btnPanel, "clear_logs", "btn_clear_logs", false, delegate { ConfirmAndRun(T("btn_clear_logs"), T("help_clear_logs"), "clear-logs"); });
             sidebar.Controls.Add(btnPanel);
 
             var center = new Panel(); center.Dock = DockStyle.Fill; center.Padding = new Padding(12, 12, 12, 12); center.BackColor = bg;
@@ -169,6 +184,7 @@ namespace EptalLauncher
             logLabel.Text = T("log");
             langBtn.Text = (lang == "RU" ? "EN" : "RU");
             foreach (var r in rows) r.Main.Text = T("btn_" + r.Key);
+            UpdateSiteDetect();
         }
 
         void ShowHelp(string title, string text)
@@ -213,6 +229,26 @@ namespace EptalLauncher
             runStateLabel.ForeColor = running ? Color.FromArgb(140, 235, 170) : Color.FromArgb(255, 150, 140);
         }
 
+        bool LooksLikeSite(string path)
+        {
+            try { return !string.IsNullOrEmpty(path) && File.Exists(Path.Combine(path, "index.php")) && Directory.Exists(Path.Combine(path, "bitrix")); }
+            catch { return false; }
+        }
+
+        void UpdateSiteDetect()
+        {
+            try {
+                string siteDir = Config.Get(cfg, "SiteDir");
+                bool ok = LooksLikeSite(siteDir);
+                if (siteDetectDot != null) siteDetectDot.BackColor = ok ? green : red;
+                if (siteDetectLabel != null)
+                {
+                    siteDetectLabel.ForeColor = ok ? Color.FromArgb(140, 235, 170) : Color.FromArgb(255, 150, 140);
+                    siteDetectLabel.Text = ok ? (lang=="EN" ? "Site: detected" : "Сайт: найден") : (lang=="EN" ? "Site: not detected" : "Сайт: не найден");
+                }
+            } catch { }
+        }
+
         void Append(string text)
         {
             if (logBox.InvokeRequired) { logBox.Invoke(new Action<string>(Append), text); return; }
@@ -226,14 +262,23 @@ namespace EptalLauncher
             catch (Exception ex) { Append(T("open_error") + ": " + ex.Message); }
         }
 
-        void SetBusy(bool busy) { statusLabel.Text = busy ? T("busy") : T("ready"); UseWaitCursor = busy; }
+        void SetBusy(bool busy) {
+            statusLabel.Text = busy ? T("busy") : T("ready");
+            UseWaitCursor = busy;
+            foreach (var r in rows) { try { r.Main.Enabled = !busy; } catch { } }
+        }
 
         void RunAction(string action)
         {
-            RunActionArgs(action, "");
+            RunActionArgs(action, "", null, null);
         }
 
         void RunActionArgs(string action, string extraArgs)
+        {
+            RunActionArgs(action, extraArgs, null, null);
+        }
+
+        void RunActionArgs(string action, string extraArgs, string envName, string envValue)
         {
             if (!File.Exists(ps1Path)) { Append("launcher.ps1 not found: " + ps1Path); return; }
             SetBusy(true); Append("=== " + action + " ===");
@@ -243,6 +288,7 @@ namespace EptalLauncher
             psi.WorkingDirectory = baseDir;
             psi.UseShellExecute = false; psi.RedirectStandardOutput = true; psi.RedirectStandardError = true; psi.CreateNoWindow = true;
             psi.StandardOutputEncoding = Encoding.UTF8; psi.StandardErrorEncoding = Encoding.UTF8;
+            if (!string.IsNullOrEmpty(envName)) psi.EnvironmentVariables[envName] = envValue ?? "";
             try
             {
                 var proc = new Process(); proc.StartInfo = psi; proc.EnableRaisingEvents = true;
@@ -300,10 +346,10 @@ namespace EptalLauncher
                 if (string.IsNullOrEmpty(p1)) { DarkMessage.Show(f, "Error", lang=="EN"?"Password is empty.":"Пароль пустой."); return; }
                 if (p1 != p2) { DarkMessage.Show(f, "Error", lang=="EN"?"Passwords do not match.":"Пароли не совпадают."); return; }
                 string b64 = Convert.ToBase64String(Encoding.UTF8.GetBytes(p1));
-                // Передаём пароль base64, чтобы не ломать кавычки
-                string args = "-Login \"" + login.Replace("\"", "") + "\" -NewPasswordB64 \"" + b64 + "\"";
+                // Передаём пароль через env, чтобы не светить его в аргументах процесса
+                string args = "-Login \"" + login.Replace("\"", "") + "\"";
                 f.Close();
-                RunActionArgs("reset-password", args);
+                RunActionArgs("reset-password", args, "EPL_PW_B64", b64);
             };
 
             f.Controls.Add(lblLogin); f.Controls.Add(tbLogin);
@@ -314,7 +360,95 @@ namespace EptalLauncher
             f.ShowDialog(this);
         }
 
-        void OpenSettings() { using (var f = new SettingsForm(configPath, cfg, lang, baseDir)) { if (f.ShowDialog(this) == DialogResult.OK) { cfg = Config.Load(configPath); lang = (Config.Get(cfg, "Lang") ?? lang).ToUpper() == "EN" ? "EN" : "RU"; ApplyLang(); Append(T("settings_saved")); } } }
+        void ConfirmAndRun(string title, string text, string action)
+        {
+            var f = new Form();
+            f.Text = title;
+            f.FormBorderStyle = FormBorderStyle.FixedDialog;
+            f.StartPosition = FormStartPosition.CenterParent;
+            f.Size = new Size(460, 190);
+            f.MaximizeBox = false; f.MinimizeBox = false;
+            f.BackColor = Color.FromArgb(45,47,51); f.ForeColor = Color.FromArgb(235,235,235);
+            f.Font = new Font("Segoe UI", 9.5F);
+            var lbl = new Label(); lbl.Text = text; lbl.Dock = DockStyle.Fill; lbl.Padding = new Padding(12);
+            var bottom = new FlowLayoutPanel(); bottom.Dock = DockStyle.Bottom; bottom.Height = 52; bottom.Padding = new Padding(10); bottom.BackColor = Color.FromArgb(45,47,51);
+            var ok = new Button(); ok.Text = (lang=="EN"?"Run":"Выполнить"); ok.AutoSize = true; ok.FlatStyle = FlatStyle.Flat; ok.BackColor = Color.FromArgb(88,101,242); ok.ForeColor = Color.White;
+            var cancel = new Button(); cancel.Text = (lang=="EN"?"Cancel":"Отмена"); cancel.AutoSize = true; cancel.FlatStyle = FlatStyle.Flat; cancel.BackColor = Color.FromArgb(70,72,78); cancel.ForeColor = Color.White;
+            ok.Click += delegate { f.DialogResult = DialogResult.OK; f.Close(); };
+            cancel.Click += delegate { f.DialogResult = DialogResult.Cancel; f.Close(); };
+            bottom.Controls.Add(ok); bottom.Controls.Add(cancel);
+            f.Controls.Add(lbl); f.Controls.Add(bottom);
+            if (f.ShowDialog(this) == DialogResult.OK) RunAction(action);
+        }
+
+        void OpenConfigFile()
+        {
+            try { if (!File.Exists(configPath)) Config.Save(configPath, cfg); Process.Start("notepad.exe", "\"" + configPath + "\""); }
+            catch (Exception ex) { Append(T("open_error") + ": " + ex.Message); }
+        }
+
+        void OpenPhpIni()
+        {
+            try {
+                string phpExe = Config.Get(cfg, "PhpExe");
+                if (string.IsNullOrEmpty(phpExe)) phpExe = Path.Combine(baseDir, "runtime\\php\\php.exe");
+                string phpDir = Path.GetDirectoryName(phpExe);
+                string ini = Path.Combine(phpDir ?? "", "php.ini");
+                if (!File.Exists(ini)) { DarkMessage.Show(this, "php.ini", (lang=="EN"?"php.ini not found: ":"php.ini не найден: ") + ini); return; }
+                Process.Start("notepad.exe", "\"" + ini + "\"");
+            } catch (Exception ex) { Append(T("open_error") + ": " + ex.Message); }
+        }
+
+        void OpenAdvanced()
+        {
+            var f = new Form();
+            f.Text = T("advanced_title");
+            f.StartPosition = FormStartPosition.CenterParent;
+            f.Size = new Size(540, 720);
+            f.MinimumSize = new Size(500, 600);
+            f.BackColor = Color.FromArgb(45, 47, 51);
+            f.ForeColor = Color.FromArgb(235,235,235);
+            f.Font = new Font("Segoe UI", 9.5F);
+
+            var panel = new FlowLayoutPanel();
+            panel.Dock = DockStyle.Fill;
+            panel.FlowDirection = FlowDirection.TopDown;
+            panel.WrapContents = false;
+            panel.AutoScroll = true;
+            panel.Padding = new Padding(12);
+            panel.BackColor = Color.FromArgb(45,47,51);
+
+            Action<string,string,EventHandler> add = delegate(string key, string labelKey, EventHandler onClick) {
+                var row = new Panel(); row.Width = 460; row.Height = 44; row.Margin = new Padding(0,0,0,6); row.BackColor = Color.FromArgb(45,47,51);
+                var b = new RoundedButton(); b.Text = T(labelKey); b.Width = 410; b.Height = 40; b.Location = new Point(0,0);
+                b.Font = new Font("Segoe UI", 9.5F, FontStyle.Regular); b.Cursor = Cursors.Hand;
+                b.ButtonColor = Color.FromArgb(58,60,66); b.HoverColor = Color.FromArgb(75,78,86); b.TextColor = Color.White; b.Radius = 12;
+                b.Click += onClick; row.Controls.Add(b);
+                var q = new RoundedButton(); q.Text = "?"; q.Width = 34; q.Height = 40; q.Location = new Point(418,0);
+                q.Font = new Font("Segoe UI", 10F, FontStyle.Bold); q.Cursor = Cursors.Hand; q.ButtonColor = Color.FromArgb(68,70,76); q.HoverColor = Color.FromArgb(90,92,100);
+                q.TextColor = Color.White; q.Radius = 12; q.CenterText = true; q.Click += delegate { ShowHelp(T(labelKey), T("help_" + key)); }; row.Controls.Add(q);
+                panel.Controls.Add(row);
+            };
+
+            add("status", "btn_status", delegate { RunAction("status"); });
+            add("diagnose", "btn_diagnose", delegate { RunAction("check"); });
+            add("import", "btn_import", delegate { RunAction("import-db"); });
+            add("reset_import", "btn_reset_import", delegate { ConfirmAndRun(T("btn_reset_import"), T("help_reset_import"), "reset-import"); });
+            add("patch", "btn_patch", delegate { RunAction("patch-config"); });
+            panel.Controls.Add(MakeSpacer());
+            add("reset_pw", "btn_reset_pw", delegate { OpenResetPassword(); });
+            panel.Controls.Add(MakeSpacer());
+            add("open_config", "btn_open_config", delegate { OpenConfigFile(); });
+            add("open_phpini", "btn_open_phpini", delegate { OpenPhpIni(); });
+            add("folder", "btn_folder", delegate { OpenPath(baseDir); });
+            add("logs", "btn_logs", delegate { OpenPath(Path.Combine(baseDir, "logs")); });
+            add("clear_logs", "btn_clear_logs", delegate { ConfirmAndRun(T("btn_clear_logs"), T("help_clear_logs"), "clear-logs"); });
+
+            f.Controls.Add(panel);
+            f.ShowDialog(this);
+        }
+
+        void OpenSettings() { using (var f = new SettingsForm(configPath, cfg, lang, baseDir)) { if (f.ShowDialog(this) == DialogResult.OK) { cfg = Config.Load(configPath); lang = (Config.Get(cfg, "Lang") ?? lang).ToUpper() == "EN" ? "EN" : "RU"; ApplyLang(); UpdateSiteDetect(); Append(T("settings_saved")); } } }
         void OpenGuide() { using (var f = new GuideForm(lang)) { f.ShowDialog(this); } }
 
         [STAThread]
@@ -343,7 +477,7 @@ namespace EptalLauncher
         static void Init()
         {
             if (init) return; init = true;
-            RU["title"]="От Eptal под Bitrix v0.35"; EN["title"]="By Eptal for Bitrix v0.35";
+            RU["title"]="От Eptal под Bitrix v0.51"; EN["title"]="By Eptal for Bitrix v0.51";
             RU["status_ready"]="Готово. Откройте «Настройки», затем нажмите «Проверить»."; EN["status_ready"]="Ready. Open Settings, then click Check.";
             RU["site_stopped"]="Сайт не запущен"; EN["site_stopped"]="Site is stopped";
             RU["site_running"]="Сайт запущен — можно открыть в браузере"; EN["site_running"]="Site is running — you can open it in browser";
@@ -387,6 +521,19 @@ namespace EptalLauncher
             RU["help_guide"]="Подробная инструкция, функции и решения проблем."; EN["help_guide"]="Detailed instructions, functions and troubleshooting.";
             RU["help_folder"]="Открывает папку лаунчера в проводнике."; EN["help_folder"]="Opens launcher folder in Explorer.";
             RU["help_logs"]="Открывает папку logs с логами PHP/MySQL/импорта."; EN["help_logs"]="Opens logs folder (PHP/MySQL/import logs).";
+            RU["btn_advanced"]="Дополнительно"; EN["btn_advanced"]="Advanced";
+            RU["help_advanced"]="Служебные функции (диагностика, импорт, сброс, логи). Для обычного запуска не нужны."; EN["help_advanced"]="Service functions (diagnostics, import, reset, logs). Not needed for normal start.";
+            RU["advanced_title"]="Дополнительно"; EN["advanced_title"]="Advanced";
+            RU["btn_diagnose"]="Диагностика"; EN["btn_diagnose"]="Diagnose";
+            RU["help_diagnose"]="Проверяет пути, порты, HTTP и состояние БД без изменений."; EN["help_diagnose"]="Checks paths, ports, HTTP and DB state without changes.";
+            RU["btn_reset_import"]="Сбросить импорт"; EN["btn_reset_import"]="Reset import";
+            RU["help_reset_import"]="Удаляет маркер .db_imported, чтобы импорт можно было запустить заново."; EN["help_reset_import"]="Removes .db_imported marker so import can run again.";
+            RU["btn_clear_logs"]="Очистить логи"; EN["btn_clear_logs"]="Clear logs";
+            RU["help_clear_logs"]="Удаляет файлы из папки logs."; EN["help_clear_logs"]="Deletes files from logs folder.";
+            RU["btn_open_config"]="Открыть config.ini"; EN["btn_open_config"]="Open config.ini";
+            RU["help_open_config"]="Открывает config.ini в блокноте."; EN["help_open_config"]="Opens config.ini in Notepad.";
+            RU["btn_open_phpini"]="Открыть php.ini"; EN["btn_open_phpini"]="Open php.ini";
+            RU["help_open_phpini"]="Открывает runtime\\php\\php.ini (если найден)."; EN["help_open_phpini"]="Opens runtime\\php\\php.ini (if found).";
         }
         public static string Get(string lang, string key)
         {
@@ -499,6 +646,24 @@ namespace EptalLauncher
     {
         Dictionary<string, TextBox> boxes = new Dictionary<string, TextBox>();
         string configPath; string lang; string baseDir;
+        Label siteDetectDot;
+        Label siteDetectText;
+
+        bool LooksLikeSite(string path)
+        {
+            try { return !string.IsNullOrEmpty(path) && File.Exists(Path.Combine(path, "index.php")) && Directory.Exists(Path.Combine(path, "bitrix")); }
+            catch { return false; }
+        }
+
+        void UpdateSiteDetect()
+        {
+            if (siteDetectDot == null || siteDetectText == null) return;
+            bool ok = boxes.ContainsKey("SiteDir") && LooksLikeSite(boxes["SiteDir"].Text.Trim());
+            siteDetectDot.ForeColor = ok ? Color.FromArgb(46, 204, 113) : Color.FromArgb(231, 76, 60);
+            siteDetectText.ForeColor = ok ? Color.FromArgb(140, 235, 170) : Color.FromArgb(255, 150, 140);
+            siteDetectText.Text = ok ? (lang=="EN" ? "Site detected" : "Сайт найден") : (lang=="EN" ? "Site not detected" : "Сайт не найден");
+        }
+
         public SettingsForm(string configPath, Dictionary<string, string> cfg, string lang, string baseDir)
         {
             this.configPath = configPath; this.lang = lang; this.baseDir = baseDir;
@@ -530,7 +695,7 @@ namespace EptalLauncher
             AddSection(root, lang=="EN"?"Local database":"Локальная база данных");
             AddRow(root, "DbHost", lang=="EN"?"DB host":"Хост БД", cfg, false, false, "127.0.0.1");
             AddRow(root, "DbPort", lang=="EN"?"DB port":"Порт БД", cfg, false, false, "3306");
-            AddRow(root, "DbName", lang=="EN"?"DB name":"Имя БД", cfg, false, false, "arliupak_local");
+            AddRow(root, "DbName", lang=="EN"?"DB name":"Имя БД", cfg, false, false, "site_local");
             AddRow(root, "DbUser", lang=="EN"?"DB user":"Пользователь БД", cfg, false, false, "root");
             AddRow(root, "DbPass", lang=="EN"?"DB password":"Пароль БД", cfg, false, false, lang=="EN"?"Usually empty for portable MySQL":"Для portable обычно пустой.");
             var bottom = new FlowLayoutPanel(); bottom.Dock = DockStyle.Bottom; bottom.Height = 55; bottom.Padding = new Padding(10); bottom.BackColor = Color.FromArgb(45,47,51);
@@ -546,6 +711,7 @@ namespace EptalLauncher
             clear.Click += delegate { ClearFields(); };
             bottom.Controls.Add(save); bottom.Controls.Add(cancel); bottom.Controls.Add(auto); bottom.Controls.Add(clear); bottom.Controls.Add(openCfg);
             Controls.Add(root); Controls.Add(bottom);
+            this.Shown += delegate { UpdateSiteDetect(); };
         }
 
         void AutoDetect()
@@ -615,6 +781,7 @@ namespace EptalLauncher
                     + "\nPHP: " + (File.Exists(php) ? php : "не найден")
                     + "\nMySQL: " + (File.Exists(mysqld) ? mysqld : "не найден")
                     + "\n\nПроверьте поля и нажмите «Сохранить».";
+            UpdateSiteDetect();
             DarkMessage.Show(this, lang=="EN"?"Auto-detect":"Автопоиск", msg);
         }
         void AddSection(TableLayoutPanel root, string title) { int r = root.RowCount++; root.RowStyles.Add(new RowStyle(SizeType.AutoSize)); var lbl = new Label(); lbl.Text = title; lbl.Font = new Font("Segoe UI", 9F, FontStyle.Bold); lbl.AutoSize = true; lbl.Margin = new Padding(3, 12, 3, 6); lbl.ForeColor = Color.FromArgb(235,235,235); root.Controls.Add(lbl, 0, r); root.SetColumnSpan(lbl, 3); }
@@ -627,11 +794,22 @@ namespace EptalLauncher
             tb.BackColor = Color.FromArgb(32,34,37); tb.ForeColor = Color.FromArgb(235,235,235); tb.BorderStyle = BorderStyle.FixedSingle;
             panel.Controls.Add(tb);
             var hintLbl = new Label(); hintLbl.Text = hint; hintLbl.AutoSize = true; hintLbl.ForeColor = Color.FromArgb(170,170,170); hintLbl.Location = new Point(0, 28); panel.Controls.Add(hintLbl);
+
+            // Индикатор для папки сайта: найден/не найден
+            if (key == "SiteDir")
+            {
+                siteDetectDot = new Label(); siteDetectDot.Text = "●"; siteDetectDot.AutoSize = true; siteDetectDot.Location = new Point(420, 28); siteDetectDot.Font = new Font("Segoe UI", 9F, FontStyle.Bold);
+                panel.Controls.Add(siteDetectDot);
+                siteDetectText = new Label(); siteDetectText.AutoSize = true; siteDetectText.Location = new Point(436, 29); siteDetectText.Font = new Font("Segoe UI", 8.5F, FontStyle.Regular);
+                panel.Controls.Add(siteDetectText);
+                tb.TextChanged += delegate { UpdateSiteDetect(); };
+            }
+
             root.Controls.Add(panel, 1, r); boxes[key] = tb;
             if (browseFolder || browseFile)
             {
                 var btn = new Button(); btn.Text = lang=="EN"?"Browse...":"Обзор..."; btn.AutoSize = true; btn.Margin = new Padding(3, 2, 3, 2); btn.FlatStyle = FlatStyle.Flat; btn.BackColor = Color.FromArgb(70,72,78); btn.ForeColor = Color.White;
-                bool folder = browseFolder; btn.Click += delegate { if (folder) { using (var dlg = new FolderBrowserDialog()) { dlg.SelectedPath = tb.Text; if (dlg.ShowDialog(this) == DialogResult.OK) tb.Text = dlg.SelectedPath; } } else { using (var dlg = new OpenFileDialog()) { dlg.FileName = tb.Text; if (dlg.ShowDialog(this) == DialogResult.OK) tb.Text = dlg.FileName; } } };
+                bool folder = browseFolder; btn.Click += delegate { if (folder) { using (var dlg = new FolderBrowserDialog()) { dlg.SelectedPath = tb.Text; if (dlg.ShowDialog(this) == DialogResult.OK) { tb.Text = dlg.SelectedPath; UpdateSiteDetect(); } } } else { using (var dlg = new OpenFileDialog()) { dlg.FileName = tb.Text; if (dlg.ShowDialog(this) == DialogResult.OK) tb.Text = dlg.FileName; } } };
                 root.Controls.Add(btn, 2, r);
             }
             else { root.Controls.Add(new Label(), 2, r); }

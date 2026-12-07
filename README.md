@@ -1,4 +1,4 @@
-# EptalLauncher for Bitrix (v0.35)
+# EptalLauncher for Bitrix (v0.51)
 
 <p align="center">
   <a href="README.md"><img src="https://img.shields.io/badge/Русская_версия-84A6C6?style=for-the-badge" alt="Русская версия"></a>
