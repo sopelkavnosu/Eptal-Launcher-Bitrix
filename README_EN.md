@@ -115,6 +115,11 @@
 - Creates backups before Bitrix config changes (`*.bak_local`).
 - Password reset affects local copy only.
 
+## Author
+- Developer: [sopelkavnosu](https://github.com/sopelkavnosu)
+
+If you use this project, please keep the author credit and the MIT license notice.
+
 ## Limitations
 - Intended for local website copies, not for production.
 - Requires website files, DB dump, and runtime (PHP/MySQL).
